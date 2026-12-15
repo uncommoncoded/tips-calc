@@ -86,6 +86,13 @@
   .small{font-size:12px;color:var(--muted)}
   .empty{text-align:center;color:var(--muted);padding:26px 0}
 
+  dialog{border:1px solid var(--line);border-radius:var(--radius);padding:20px;max-width:520px;width:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.18)}
+  dialog::backdrop{background:rgba(31,36,32,.35)}
+  dialog textarea{width:100%;min-height:200px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:9px;padding:10px;resize:vertical;outline:none}
+  dialog textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+  .preview{font-size:13px;color:var(--muted);margin:8px 0 14px;min-height:18px}
+  .preview b{color:var(--ink)}
+  .drop{outline:2px dashed var(--green);outline-offset:4px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:500;opacity:0;transition:.25s;pointer-events:none}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -168,6 +175,9 @@
       </table>
       <div class="table-actions">
         <button class="btn" id="addBtn">+ Add employee</button>
+        <button class="btn" id="pasteBtn">Paste rows</button>
+        <button class="btn" id="importBtn">Import CSV</button>
+        <input type="file" id="csvFile" accept=".csv,.tsv,.txt,text/csv" hidden>
         <button class="btn ghost" id="sortBtn">Sort A–Z</button>
         <button class="btn ghost" id="resetPaidBtn">Uncheck all paid</button>
       </div>
@@ -213,6 +223,17 @@
     </aside>
   </div>
 </div>
+<dialog id="pasteDlg">
+  <h2>Paste employees</h2>
+  <p class="small" style="margin:-4px 0 10px">One person per line: name and hours. Copy the two columns straight from Excel, Numbers or Google Sheets, or type them like <b>adam, 6.91</b>. Header and total rows are skipped. Hours can also be written as 7:30.</p>
+  <textarea id="pasteText" placeholder="adam&#9;6.91&#10;angie&#9;7.56&#10;austin&#9;7.5"></textarea>
+  <div class="preview" id="pastePreview"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn ghost" id="pasteCancel">Cancel</button>
+    <button class="btn" id="pasteAdd">Add to list</button>
+    <button class="btn primary" id="pasteReplace">Replace list</button>
+  </div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -425,6 +446,108 @@
     document.body.appendChild(a); a.click(); a.remove();
   };
   $('printBtn').onclick = () => window.print();
+
+  // ---------- import: CSV file, paste box, or paste into a name field ----------
+  const isNum = v => /^\d*\.?\d+$/.test(v) || /^\d+:\d{1,2}$/.test(v);
+  const toHours = v => { if (/^\d+:\d{1,2}$/.test(v)) { const [h, m] = v.split(':').map(Number); return +(h + m / 60).toFixed(2); } return parseFloat(v); };
+  function splitLine(line, delim) {
+    if (delim === '\t') return line.split('\t');
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === delim) { out.push(cur); cur = ''; } else cur += c;
+    }
+    out.push(cur); return out;
+  }
+  // Returns [{name, hours}] from pasted text or CSV contents.
+  function parseRows(text) {
+    const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    if (!lines.length) return [];
+    const sample = lines.slice(0, 5).join('\n');
+    const delim = sample.includes('\t') ? '\t' : sample.includes(',') ? ',' : sample.includes(';') ? ';' : null;
+    const rows = lines.map(l => delim ? splitLine(l, delim).map(c => c.trim().replace(/^\$/, '')) : l.trim().split(/\s+(?=[\d.:]+$)/));
+    // Header row with "name" / "hours" columns tells us exactly where to look
+    let nameCol = -1, hrsCol = -1, start = 0;
+    const hi = rows.findIndex(r => r.some(c => /name/i.test(c)) && r.some(c => /hour/i.test(c)));
+    if (hi > -1 && hi < 5) {
+      nameCol = rows[hi].findIndex(c => /name/i.test(c));
+      hrsCol = rows[hi].findIndex(c => /hour/i.test(c));
+      start = hi + 1;
+    }
+    const out = [];
+    for (const r of rows.slice(start)) {
+      let name, hrs;
+      if (nameCol > -1) { name = r[nameCol]; hrs = r[hrsCol]; }
+      else { name = r.find(c => c && !isNum(c)); hrs = r.find(c => isNum(c)); }
+      name = String(name || '').trim();
+      if (!name || /^total/i.test(name) || /^(employee )?name$/i.test(name)) continue;
+      const h = hrs != null && isNum(String(hrs).trim()) ? toHours(String(hrs).trim()) : '';
+      out.push({ name, hours: h === '' ? '' : String(h) });
+    }
+    return out;
+  }
+  function applyImport(list, replace) {
+    if (!list.length) { toast('No names found'); return; }
+    if (replace) state.rows = [];
+    else state.rows = state.rows.filter(r => String(r.name).trim() || String(r.hours).trim());
+    let added = 0, updated = 0;
+    for (const n of list) {
+      const hit = state.rows.find(r => String(r.name).trim().toLowerCase() === n.name.toLowerCase());
+      if (hit) { if (n.hours !== '') hit.hours = n.hours; updated++; }
+      else { state.rows.push({ name: n.name, hours: n.hours, paid: false }); added++; }
+    }
+    renderRows();
+    toast(replace ? `Loaded ${added} employee${added === 1 ? '' : 's'}` : `Added ${added}` + (updated ? `, updated ${updated}` : ''));
+  }
+  const listIsEmpty = () => !state.rows.some(r => String(r.name).trim() || String(r.hours).trim());
+
+  // Paste box
+  const dlg = $('pasteDlg'), ta = $('pasteText');
+  function preview() {
+    const list = parseRows(ta.value), missing = list.filter(r => r.hours === '').length;
+    $('pastePreview').innerHTML = ta.value.trim()
+      ? `Found <b>${list.length}</b> employee${list.length === 1 ? '' : 's'}, <b>${list.reduce((a, r) => a + (parseFloat(r.hours) || 0), 0).toFixed(2)}</b> hours` + (missing ? ` · ${missing} without hours` : '')
+      : '';
+  }
+  $('pasteBtn').onclick = () => { ta.value = ''; preview(); dlg.showModal(); ta.focus(); };
+  ta.oninput = preview;
+  $('pasteCancel').onclick = () => dlg.close();
+  $('pasteAdd').onclick = () => { applyImport(parseRows(ta.value), false); dlg.close(); };
+  $('pasteReplace').onclick = () => { applyImport(parseRows(ta.value), true); dlg.close(); };
+
+  // CSV file (button or drag-and-drop onto the employee card)
+  function readFile(file) {
+    if (!file) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      const list = parseRows(fr.result);
+      const replace = listIsEmpty() || window.confirm(`Found ${list.length} employees in ${file.name}.\n\nOK = replace the current list\nCancel = add them to it`);
+      applyImport(list, replace);
+    };
+    fr.readAsText(file);
+  }
+  $('importBtn').onclick = () => $('csvFile').click();
+  $('csvFile').onchange = e => { readFile(e.target.files[0]); e.target.value = ''; };
+  const empCard = tbody.closest('.card');
+  empCard.addEventListener('dragover', e => { e.preventDefault(); empCard.classList.add('drop'); });
+  empCard.addEventListener('dragleave', e => { if (!empCard.contains(e.relatedTarget)) empCard.classList.remove('drop'); });
+  empCard.addEventListener('drop', e => { e.preventDefault(); empCard.classList.remove('drop'); readFile(e.dataTransfer.files[0]); });
+
+  // Pasting several lines (or name + hours) straight into a row
+  tbody.addEventListener('paste', e => {
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\n\t]/.test(text.trim())) return; // ordinary single-value paste
+    e.preventDefault();
+    const list = parseRows(text); if (!list.length) return;
+    const i = +e.target.closest('tr').dataset.i;
+    // Fill from this row down, adding rows as needed
+    list.forEach((n, j) => {
+      const r = state.rows[i + j] || (state.rows[i + j] = { name: '', hours: '', paid: false });
+      r.name = n.name; if (n.hours !== '') r.hours = n.hours;
+    });
+    renderRows(); toast(`Pasted ${list.length} row${list.length === 1 ? '' : 's'}`);
+  });
 
   let tt;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
