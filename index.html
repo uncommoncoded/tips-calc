@@ -31,6 +31,8 @@
   .btn.primary:hover{background:#275b43}
   .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
   .btn.ghost:hover{background:#efeae1;color:var(--ink)}
+  .btn.danger{color:var(--red)}
+  .btn.danger:hover{background:var(--red-soft);color:var(--red)}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 
   .setup{display:grid;grid-template-columns:180px 1fr auto;gap:14px;align-items:end}
@@ -180,6 +182,7 @@
         <input type="file" id="csvFile" accept=".csv,.tsv,.txt,text/csv" hidden>
         <button class="btn ghost" id="sortBtn">Sort A–Z</button>
         <button class="btn ghost" id="resetPaidBtn">Uncheck all paid</button>
+        <button class="btn ghost danger" id="clearBtn">Clear all</button>
       </div>
       <datalist id="roster"></datalist>
     </section>
@@ -388,6 +391,11 @@
   $('sortBtn').onclick = () => {
     state.rows.sort((a, b) => (!a.name) - (!b.name) || String(a.name).localeCompare(String(b.name)));
     renderRows();
+  };
+  $('clearBtn').onclick = () => {
+    if (!window.confirm('Clear all names, hours, tips and drawer counts? Saved shifts are not affected.')) return;
+    state = blank();
+    renderInputs(); renderRows(); toast('Cleared');
   };
   $('resetPaidBtn').onclick = () => { state.rows.forEach(r => r.paid = false); renderRows(); };
 
