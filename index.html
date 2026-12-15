@@ -225,7 +225,7 @@
 </div>
 <dialog id="pasteDlg">
   <h2>Paste employees</h2>
-  <p class="small" style="margin:-4px 0 10px">One person per line: name and hours. Copy the two columns straight from Excel, Numbers or Google Sheets, or type them like <b>adam, 6.91</b>. Header and total rows are skipped. Hours can also be written as 7:30.</p>
+  <p class="small" style="margin:-4px 0 10px">One person per line: name and hours. Copy the two columns straight from Excel, Numbers or Google Sheets, or type them like <b>adam, 6.91</b>. Header and total rows are skipped. Hours can also be written as 7:30. Names written as <b>Last, First</b> are flipped to First Last.</p>
   <textarea id="pasteText" placeholder="adam&#9;6.91&#10;angie&#9;7.56&#10;austin&#9;7.5"></textarea>
   <div class="preview" id="pastePreview"></div>
   <div class="row" style="justify-content:flex-end">
@@ -479,14 +479,20 @@
     for (const r of rows.slice(start)) {
       let name, hrs;
       if (nameCol > -1) { name = r[nameCol]; hrs = r[hrsCol]; }
+      else if (delim === ',' && r[0] && r[1] && !isNum(r[0]) && !isNum(r[1])) {
+        // "Last, First" split apart by the comma → "First Last"
+        name = r[1] + ' ' + r[0]; hrs = r.slice(2).find(c => isNum(c));
+      }
       else { name = r.find(c => c && !isNum(c)); hrs = r.find(c => isNum(c)); }
-      name = String(name || '').trim();
+      name = flipName(String(name || '').trim());
       if (!name || /^total/i.test(name) || /^(employee )?name$/i.test(name)) continue;
       const h = hrs != null && isNum(String(hrs).trim()) ? toHours(String(hrs).trim()) : '';
       out.push({ name, hours: h === '' ? '' : String(h) });
     }
     return out;
   }
+  // "Whitney, Adam" → "Adam Whitney"
+  const flipName = n => { const m = n.match(/^([^,]+?)\s*,\s*([^,]+)$/); return m ? `${m[2]} ${m[1]}`.replace(/\s+/g, ' ').trim() : n.replace(/\s+/g, ' '); };
   function applyImport(list, replace) {
     if (!list.length) { toast('No names found'); return; }
     if (replace) state.rows = [];
