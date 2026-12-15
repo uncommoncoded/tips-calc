@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Tip Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f3ee; --card:#fffdf9; --ink:#1f2420; --muted:#6b706a; --line:#e4dfd5;
+    --green:#2f6b4f; --green-soft:#e3efe7; --amber:#b5731b; --amber-soft:#f8ecd9;
+    --red:#a63d32; --red-soft:#f6e1de; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+  h1{font:700 34px/1.1 Fraunces,Georgia,serif;margin:0;letter-spacing:-.01em}
+  h1 span{color:var(--green)}
+  .sub{color:var(--muted);margin-top:4px}
+  h2{font:600 19px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  input,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 11px;outline:none;transition:border-color .15s, box-shadow .15s}
+  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+  .btn{font:600 14px Inter,system-ui,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:9px 14px;cursor:pointer;transition:background .15s,border-color .15s}
+  .btn:hover{background:#f2eee6}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.primary:hover{background:#275b43}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+  .btn.ghost:hover{background:#efeae1;color:var(--ink)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+
+  .setup{display:grid;grid-template-columns:180px 1fr auto;gap:14px;align-items:end}
+  .setup label, .setup input{min-width:0;width:100%}
+  .tips-input{font-size:22px;font-weight:600;padding:8px 12px}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px;text-transform:none;letter-spacing:0;font-weight:400}
+
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .stat .k{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .stat .v{font:700 26px/1.2 Fraunces,Georgia,serif;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat.hero{background:var(--green);border-color:var(--green);color:#fff}
+  .stat.hero .k{color:#cfe3d7}
+  .stat.over{background:var(--red-soft);border-color:#ecc6c0}
+  .stat.over .v{color:var(--red)}
+  .stat.under{background:var(--amber-soft);border-color:#ecd5ad}
+  .stat.under .v{color:var(--amber)}
+  .stat.even .v{color:var(--green)}
+  .stat .note{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .grid2{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:0 8px 8px;border-bottom:1px solid var(--line)}
+  td{padding:6px 8px;border-bottom:1px solid #efebe3;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  th.num,td.num{text-align:right}
+  td input{width:100%;padding:7px 9px}
+  td.name input{min-width:120px}
+  td.hrs input{width:84px;text-align:right}
+  .pay{font:700 18px Fraunces,Georgia,serif}
+  .bills{display:flex;gap:4px;flex-wrap:wrap}
+  .bill{font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .b20{background:#dfeadf;color:#25543c}.b10{background:#e5e8f3;color:#34407a}.b5{background:#f4e6d6;color:#80501a}.b1{background:#ece9e3;color:#55524b}
+  .paid{width:18px;height:18px;accent-color:var(--green);cursor:pointer}
+  tr.is-paid td{opacity:.5}
+  tr.is-paid td.chk{opacity:1}
+  .x{border:none;background:none;color:#b0aaa0;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:6px}
+  .x:hover{color:var(--red);background:var(--red-soft)}
+  tfoot td{font-weight:600;border-top:1px solid var(--line);border-bottom:none;padding-top:10px}
+  .table-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+  .denoms{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .denom{border-radius:10px;padding:10px 8px;text-align:center}
+  .denom .c{font:700 24px Fraunces,Georgia,serif}
+  .denom .l{font-size:12px;font-weight:600}
+  .need{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .need table td{padding:6px 4px}
+  .need input{width:64px;text-align:right;padding:6px 8px}
+  .need .tot{font-weight:700}
+  .side{display:flex;flex-direction:column;gap:18px}
+  .history select{width:100%}
+  .small{font-size:12px;color:var(--muted)}
+  .empty{text-align:center;color:var(--muted);padding:26px 0}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:500;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:900px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stats .stat.hero{grid-column:1/-1}
+    .grid2{grid-template-columns:1fr}
+    .setup{grid-template-columns:1fr 1fr}
+    .setup .actions{grid-column:1/-1}
+  }
+  @media (max-width:620px){
+    .wrap{padding:18px 12px 50px}
+    h1{font-size:28px}
+    .setup{grid-template-columns:1fr}
+    thead{display:none}
+    table.emp, table.emp tbody, table.emp tr, table.emp td{display:block;width:100%}
+    table.emp tr{display:grid;grid-template-columns:1fr 84px 40px;grid-template-areas:"name hrs x" "bills pay chk";align-items:center;gap:6px 8px;padding:10px 0;border-bottom:1px solid #efebe3}
+    table.emp td{border:none;padding:0}
+    td.name{grid-area:name} td.hrs{grid-area:hrs} td.hrs input{width:100%}
+    td.pay{grid-area:pay;text-align:right} td.bl{grid-area:bills} td.chk{grid-area:chk;text-align:center} td.del{grid-area:x}
+    table.emp tfoot{display:block}
+    table.emp tfoot tr{grid-template-areas:"name hrs pay"}
+  }
+  @media print{
+    body{background:#fff}
+    .no-print,.x,.table-actions,.history{display:none!important}
+    .card,.stat{box-shadow:none;break-inside:avoid}
+    .grid2{grid-template-columns:1fr 260px}
+    input{border:none;padding:0;background:transparent}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Cash Tip <span>Calculator</span></h1>
+      <div class="sub">Split the cash tip pool by hours worked, rounded to whole dollars.</div>
+    </div>
+    <div class="row no-print">
+      <button class="btn" id="printBtn">Print</button>
+      <button class="btn primary" id="saveBtn">Save shift</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="setup">
+      <label class="f">Shift date
+        <input type="date" id="date">
+      </label>
+      <label class="f">Total cash tips
+        <input class="tips-input" id="tips" inputmode="decimal" placeholder="$0" autocomplete="off">
+        <span class="hint">You can add up amounts, e.g. <b>106 + 22</b></span>
+      </label>
+      <div class="actions row no-print">
+        <button class="btn ghost" id="newBtn">New shift</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats" aria-live="polite">
+    <div class="stat hero"><div class="k">Tip rate</div><div class="v" id="sRate">$0.00</div><div class="note" style="color:#cfe3d7">per hour</div></div>
+    <div class="stat"><div class="k">Total tips</div><div class="v" id="sTips">$0</div></div>
+    <div class="stat"><div class="k">Total hours</div><div class="v" id="sHours">0.00</div></div>
+    <div class="stat"><div class="k">Employees</div><div class="v" id="sEmp">0</div></div>
+    <div class="stat even" id="diffCard"><div class="k" id="diffLabel">Left over</div><div class="v" id="sDiff">$0</div><div class="note" id="diffNote">Paid out $0</div></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Employees</h2>
+      <table class="emp">
+        <thead><tr>
+          <th>Name</th><th class="num">Hours</th><th class="num">Tips</th><th>Bills</th><th title="Paid">Paid</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+        <tfoot><tr>
+          <td class="name">Total</td><td class="num hrs" id="fHours">0.00</td><td class="num pay" id="fPay">$0</td><td class="bl"></td><td class="chk"></td><td class="del"></td>
+        </tr></tfoot>
+      </table>
+      <div class="table-actions">
+        <button class="btn" id="addBtn">+ Add employee</button>
+        <button class="btn ghost" id="sortBtn">Sort A–Z</button>
+        <button class="btn ghost" id="resetPaidBtn">Uncheck all paid</button>
+      </div>
+      <datalist id="roster"></datalist>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Bills to hand out</h2>
+        <div class="denoms">
+          <div class="denom b20"><div class="c" id="n20">0</div><div class="l">$20s</div></div>
+          <div class="denom b10"><div class="c" id="n10">0</div><div class="l">$10s</div></div>
+          <div class="denom b5"><div class="c" id="n5">0</div><div class="l">$5s</div></div>
+          <div class="denom b1"><div class="c" id="n1">0</div><div class="l">$1s</div></div>
+        </div>
+        <div class="need">
+          <h2 style="font-size:16px">Need from the drawer</h2>
+          <table>
+            <thead><tr><th></th><th class="num">$5s</th><th class="num">$10s</th></tr></thead>
+            <tbody>
+              <tr><td>Needed</td><td class="num" id="needT5">0</td><td class="num" id="needT10">0</td></tr>
+              <tr><td>Already have</td>
+                <td class="num"><input id="have5" inputmode="numeric" placeholder="0"></td>
+                <td class="num"><input id="have10" inputmode="numeric" placeholder="0"></td></tr>
+              <tr class="tot"><td>Still need</td><td class="num" id="still5">0</td><td class="num" id="still10">0</td></tr>
+              <tr><td class="small">Cash value</td><td class="num small" id="val5">$0</td><td class="num small" id="val10">$0</td></tr>
+            </tbody>
+          </table>
+          <div class="small" style="margin-top:8px">Total to break: <b id="valTotal">$0</b></div>
+        </div>
+      </section>
+
+      <section class="card history no-print">
+        <h2>Saved shifts</h2>
+        <select id="history"><option value="">No saved shifts yet</option></select>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="loadBtn">Open</button>
+          <button class="btn ghost" id="delBtn">Delete</button>
+          <button class="btn ghost" id="exportBtn">Export CSV</button>
+        </div>
+        <p class="small" style="margin:10px 0 0">Shifts are saved in this browser only, so names and amounts never leave your device.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE = 'tipcalc.v1';
+  const money0 = n => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', {maximumFractionDigits: 0});
+  const money2 = n => '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  // ---------- storage (wrapped: may be unavailable) ----------
+  const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
+  const save = data => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch {} };
+  let db = Object.assign({ current: null, shifts: {}, roster: [] }, load());
+
+  // ---------- state ----------
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const blank = () => ({ date: today(), tips: '', have5: '', have10: '', rows: Array.from({length: 4}, () => ({ name: '', hours: '', paid: false })) });
+  let state = db.current || blank();
+
+  // "106 + 22" → 128. Only digits, dots, + and - allowed.
+  function parseTips(s) {
+    s = String(s || '').replace(/[$,\s]/g, '');
+    if (!s || !/^[-+]?\d*\.?\d+([+-]\d*\.?\d+)*$/.test(s)) return parseFloat(s) || 0;
+    return (s.match(/[-+]?\d*\.?\d+/g) || []).reduce((a, b) => a + parseFloat(b), 0);
+  }
+  // Excel-style ROUND (half away from zero) with float noise removed
+  const xround = n => Math.sign(n) * Math.round(Math.abs(+n.toFixed(6)));
+  const breakdown = amt => {
+    const a = Math.max(0, amt);
+    const t20 = Math.floor(a / 20), r20 = a % 20;
+    const t10 = Math.floor(r20 / 10), r10 = r20 % 10;
+    const t5 = Math.floor(r10 / 5), t1 = r10 % 5;
+    return { 20: t20, 10: t10, 5: t5, 1: t1 };
+  };
+
+  // ---------- render rows ----------
+  const tbody = $('rows');
+  function rowHTML(r, i) {
+    return `<tr data-i="${i}" class="${r.paid ? 'is-paid' : ''}">
+      <td class="name"><input list="roster" data-k="name" value="${esc(r.name)}" placeholder="Name" autocomplete="off"></td>
+      <td class="num hrs"><input data-k="hours" inputmode="decimal" value="${esc(r.hours)}" placeholder="0.00"></td>
+      <td class="num pay" data-out="pay">$0</td>
+      <td class="bl"><div class="bills" data-out="bills"></div></td>
+      <td class="chk"><input type="checkbox" class="paid" data-k="paid" ${r.paid ? 'checked' : ''} aria-label="Paid"></td>
+      <td class="del"><button class="x" data-del title="Remove">×</button></td>
+    </tr>`;
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function renderRows() {
+    tbody.innerHTML = state.rows.length ? state.rows.map(rowHTML).join('')
+      : `<tr><td colspan="6" class="empty">No employees yet. Add one below.</td></tr>`;
+    calc();
+  }
+  function renderInputs() {
+    $('date').value = state.date || '';
+    $('tips').value = state.tips || '';
+    $('have5').value = state.have5 || '';
+    $('have10').value = state.have10 || '';
+  }
+  function renderRoster() {
+    $('roster').innerHTML = db.roster.map(n => `<option value="${esc(n)}">`).join('');
+  }
+  function renderHistory() {
+    const keys = Object.keys(db.shifts).sort().reverse();
+    $('history').innerHTML = keys.length
+      ? keys.map(k => { const s = db.shifts[k]; return `<option value="${k}">${fmtDate(k)} — ${money0(parseTips(s.tips))}</option>`; }).join('')
+      : '<option value="">No saved shifts yet</option>';
+  }
+  const fmtDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'}); };
+
+  // ---------- calculation (mirrors the spreadsheet) ----------
+  function calc() {
+    const tips = parseTips(state.tips);
+    const active = state.rows.filter(r => String(r.name).trim() || parseFloat(r.hours) > 0);
+    const hours = state.rows.reduce((a, r) => a + (parseFloat(r.hours) || 0), 0);
+    const rate = hours > 0 ? tips / hours : 0;
+    const totals = { 20: 0, 10: 0, 5: 0, 1: 0 };
+    let paidOut = 0;
+
+    [...tbody.querySelectorAll('tr[data-i]')].forEach(tr => {
+      const r = state.rows[tr.dataset.i];
+      const h = parseFloat(r.hours) || 0;
+      const pay = xround(rate * h);
+      paidOut += pay;
+      const b = breakdown(pay);
+      for (const k in b) totals[k] += b[k];
+      tr.querySelector('[data-out=pay]').textContent = money0(pay);
+      tr.querySelector('[data-out=bills]').innerHTML = [20, 10, 5, 1]
+        .filter(d => b[d]).map(d => `<span class="bill b${d}">${b[d]}×$${d}</span>`).join('') || '<span class="small">—</span>';
+    });
+
+    $('sRate').textContent = money2(rate);
+    $('sTips').textContent = money0(tips);
+    $('sHours').textContent = hours.toFixed(2);
+    $('sEmp').textContent = active.length;
+    $('fHours').textContent = hours.toFixed(2);
+    $('fPay').textContent = money0(paidOut);
+
+    const diff = +(tips - paidOut).toFixed(2);
+    const card = $('diffCard');
+    card.classList.remove('over', 'under', 'even');
+    if (diff < 0) { card.classList.add('over'); $('diffLabel').textContent = 'Short'; $('sDiff').textContent = money0(Math.abs(diff)); }
+    else if (diff > 0) { card.classList.add('under'); $('diffLabel').textContent = 'Left over'; $('sDiff').textContent = money0(diff); }
+    else { card.classList.add('even'); $('diffLabel').textContent = 'Balanced'; $('sDiff').textContent = '$0'; }
+    $('diffNote').textContent = 'Paid out ' + money0(paidOut) + (diff < 0 ? ' (rounding)' : '');
+
+    for (const d of [20, 10, 5, 1]) $('n' + d).textContent = totals[d];
+    const h5 = parseInt(state.have5) || 0, h10 = parseInt(state.have10) || 0;
+    const s5 = totals[5] - h5, s10 = totals[10] - h10;
+    $('needT5').textContent = totals[5]; $('needT10').textContent = totals[10];
+    $('still5').textContent = s5; $('still10').textContent = s10;
+    $('val5').textContent = money0(s5 * 5); $('val10').textContent = money0(s10 * 10);
+    $('valTotal').textContent = money0(s5 * 5 + s10 * 10);
+
+    persist();
+  }
+  function persist() { db.current = state; save(db); }
+
+  // ---------- events ----------
+  tbody.addEventListener('input', e => {
+    const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    const k = e.target.dataset.k; if (!k) return;
+    const r = state.rows[tr.dataset.i];
+    r[k] = k === 'paid' ? e.target.checked : e.target.value;
+    if (k === 'paid') tr.classList.toggle('is-paid', r.paid);
+    calc();
+  });
+  tbody.addEventListener('change', e => {
+    if (e.target.dataset.k === 'paid') { const tr = e.target.closest('tr'); state.rows[tr.dataset.i].paid = e.target.checked; tr.classList.toggle('is-paid', e.target.checked); calc(); }
+  });
+  tbody.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const inputs = [...tbody.querySelectorAll('input:not([type=checkbox])')];
+    const i = inputs.indexOf(e.target);
+    if (i === inputs.length - 1) { addRow(); } else inputs[i + 1].focus();
+  });
+  tbody.addEventListener('click', e => {
+    if (!e.target.matches('[data-del]')) return;
+    state.rows.splice(+e.target.closest('tr').dataset.i, 1);
+    renderRows();
+  });
+
+  function addRow() {
+    state.rows.push({ name: '', hours: '', paid: false });
+    renderRows();
+    const inputs = tbody.querySelectorAll('td.name input');
+    inputs[inputs.length - 1]?.focus();
+  }
+  $('addBtn').onclick = addRow;
+  $('sortBtn').onclick = () => {
+    state.rows.sort((a, b) => (!a.name) - (!b.name) || String(a.name).localeCompare(String(b.name)));
+    renderRows();
+  };
+  $('resetPaidBtn').onclick = () => { state.rows.forEach(r => r.paid = false); renderRows(); };
+
+  $('date').oninput = e => { state.date = e.target.value; persist(); };
+  $('tips').oninput = e => { state.tips = e.target.value; calc(); };
+  $('have5').oninput = e => { state.have5 = e.target.value; calc(); };
+  $('have10').oninput = e => { state.have10 = e.target.value; calc(); };
+
+  $('saveBtn').onclick = () => {
+    if (!state.date) { toast('Pick a shift date first'); return; }
+    const names = state.rows.map(r => String(r.name).trim()).filter(Boolean);
+    db.roster = [...new Set([...db.roster, ...names])].sort((a, b) => a.localeCompare(b));
+    db.shifts[state.date] = JSON.parse(JSON.stringify(state));
+    persist(); renderRoster(); renderHistory();
+    $('history').value = state.date;
+    toast('Saved ' + fmtDate(state.date));
+  };
+  $('newBtn').onclick = () => {
+    if (!confirmNew()) return;
+    // Start a new shift with the same crew, hours cleared
+    const crew = state.rows.filter(r => String(r.name).trim()).map(r => ({ name: r.name, hours: '', paid: false }));
+    state = blank();
+    if (crew.length) state.rows = crew;
+    renderInputs(); renderRows();
+    $('tips').focus();
+  };
+  function confirmNew() {
+    const dirty = parseTips(state.tips) > 0 && !db.shifts[state.date];
+    return !dirty || window.confirm('This shift has not been saved. Start a new one anyway?');
+  }
+  $('loadBtn').onclick = () => {
+    const k = $('history').value; if (!k || !db.shifts[k]) return;
+    state = JSON.parse(JSON.stringify(db.shifts[k]));
+    renderInputs(); renderRows(); toast('Opened ' + fmtDate(k));
+  };
+  $('delBtn').onclick = () => {
+    const k = $('history').value; if (!k || !db.shifts[k]) return;
+    if (!window.confirm('Delete the saved shift for ' + fmtDate(k) + '?')) return;
+    delete db.shifts[k]; persist(); renderHistory(); toast('Deleted');
+  };
+  $('exportBtn').onclick = () => {
+    const keys = Object.keys(db.shifts).sort();
+    if (!keys.length) { toast('Nothing saved yet'); return; }
+    const lines = [['Date', 'Total tips', 'Name', 'Hours', 'Tips', '20s', '10s', '5s', '1s']];
+    keys.forEach(k => {
+      const s = db.shifts[k], tips = parseTips(s.tips);
+      const hours = s.rows.reduce((a, r) => a + (parseFloat(r.hours) || 0), 0);
+      const rate = hours ? tips / hours : 0;
+      s.rows.filter(r => r.name || r.hours).forEach(r => {
+        const pay = xround(rate * (parseFloat(r.hours) || 0)), b = breakdown(pay);
+        lines.push([k, tips, r.name, r.hours, pay, b[20], b[10], b[5], b[1]]);
+      });
+    });
+    const csv = lines.map(l => l.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], {type: 'text/csv'})), download: 'tip-shifts.csv' });
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('printBtn').onclick = () => window.print();
+
+  let tt;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
+
+  renderInputs(); renderRoster(); renderHistory(); renderRows();
+})();
+</script>
+</body>
+</html>
